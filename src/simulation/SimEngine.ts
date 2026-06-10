@@ -1,4 +1,4 @@
-import { Vehicle, PathPoint, PlannerResult } from '../planners/types';
+import { Vehicle, PathPoint } from '../planners/types';
 import { CityMap } from '../city/types';
 import { NPCState, createNPCState, updateNPC } from './NPCController';
 import { EgoSimState, createEgoSimState, updateEgo } from './EgoController';

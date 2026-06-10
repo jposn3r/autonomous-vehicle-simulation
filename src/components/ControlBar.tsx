@@ -1,6 +1,6 @@
 import { Play, RotateCcw, Car, Square, Waypoints, BarChart3, Zap, StopCircle } from 'lucide-react';
 import { useStore } from '../state/store';
-import { setInteractionMode, getPathAnimator, getSimEngine } from '../canvas/SimulationCanvas';
+import { setInteractionMode, getPathAnimator, getSimEngine } from '../canvas/simCanvasRegistry';
 import { runPlanners } from '../planners/PlannerRunner';
 import { cityToRoadRects } from '../city/CityGenerator';
 import { theme } from '../styles/theme';
@@ -16,7 +16,11 @@ const btnBase: React.CSSProperties = {
   textTransform: 'uppercase',
   color: theme.colors.textSecondary,
   background: theme.colors.surface,
-  border: `1px solid ${theme.colors.border}`,
+  // Non-shorthand border: hover handlers mutate borderColor, and React 19
+  // errors when a shorthand and its longhand conflict across rerenders.
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: theme.colors.border,
   borderRadius: 2,
   padding: '6px 14px',
   cursor: 'pointer',

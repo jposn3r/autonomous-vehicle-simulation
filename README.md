@@ -1,76 +1,111 @@
-# Autonomous Vehicle Path Planning Simulator
+# AV Planner Sim
 
-A browser-based interactive AV path planning simulator. Place a vehicle in a top-down city, set a destination, and watch different planning algorithms find routes through city streets — then simulate the drive in real-time with live NPC traffic.
+A browser-based autonomous-vehicle and urban-traffic simulation suite with two modes:
 
-## What It Does
+- **Planner Lab** — interactive AV path-planning comparison: run A*, RRT*, Lattice, and
+  Learned planners side-by-side on a city scenario, then simulate the drive with live
+  NPC traffic.
+- **City Command** — a full-city transportation digital twin: thousands of individually
+  simulated vehicles and pedestrians on a configurable grid (default 20×20 blocks),
+  observed through a 3D command center with live heatmaps, KPIs, drill-down inspection,
+  and intervention experiments with A/B run comparison.
 
-**Plan mode:** Runs up to 4 path planning algorithms simultaneously on the same scenario and compares their results side-by-side with metrics (path length, compute time, smoothness, safety margin).
+## City Command
 
-**Simulate mode:** Select a planner, then watch the ego vehicle drive the planned route at ~30 mph through a live city with 25+ NPC cars that follow traffic laws — lane driving, stopping at red lights, turning at intersections, and changing lanes.
+### Simulation engine (`src/citysim/engine`, runs in a web worker)
 
-### Planning Algorithms
+- **Lane-level road network**: a directed graph where every lane of every road segment
+  and every signalized turn movement is an edge. ~10,000 edges at 20×20.
+- **Microscopic traffic model**: IDM (Intelligent Driver Model) car-following, discrete
+  lane changes with gap acceptance, protected-phase signals, right-turn-on-red with
+  yield, "don't block the box" spillback discipline, and crosswalk yielding.
+- **Zone-based demand**: buildings carry land uses (residential / office / commercial /
+  civic / park) generated with a downtown core and residential periphery. Trips are
+  produced and attracted by zone weights under time-of-day curves over a compressed
+  24-hour clock — morning commutes flow inward, evening reverses, the city drains
+  overnight. Demand is sized to network capacity via Little's law.
+- **Pedestrians**: sidewalk-graph agents with signal-gated crosswalks; turning vehicles
+  yield to occupied crosswalks.
+- **Congestion-aware routing**: edge-based A* with live per-segment congestion costs,
+  opportunistic en-route rerouting (navigation-app behavior), and automatic diversion
+  around road closures.
+- **Determinism**: same seed + config ⇒ identical run, the foundation for honest A/B
+  experiments.
+- **Performance**: structure-of-arrays state; ~2 ms per 100 ms sim tick with 4,000
+  active vehicles (validated by `perf.test.ts`). Snapshots stream to the renderer at
+  10 Hz with interpolation to 60 fps.
 
-| Algorithm | Approach | Strengths |
-|-----------|----------|-----------|
-| **A*** | Grid-based search with Euclidean heuristic | Fast, optimal path length |
-| **RRT*** | Sampling-based random tree with rewiring | Handles complex environments, probabilistically optimal |
-| **Lattice** | Pre-computed motion primitives (straights + 90-degree turns) | Kinematically feasible paths |
-| **Learned** | Cost field gradient descent mimicking neural planner behavior | Natural driving lines, fast |
+### Command center
 
-### City Environment
+| Tab | What it does |
+|-----|--------------|
+| KPIS | Live cards + sparklines: actives, network speed, delay index, throughput, AV-vs-human fleet comparison, worst bottleneck intersections |
+| HEATMAP | Road overlays for traffic speed / density, block overlay for pedestrian density |
+| TIME | 24h clock, demand curve with live marker, sim speed (pause–64×), demand multiplier |
+| INSPECT | Click any intersection, road segment, or agent for live detail; follow-camera mode |
+| LAB | Road closures (click-to-close), global signal retiming, AV fleet share, baseline save + A/B comparison charts with deltas, CSV export |
 
-- 10x6 block grid (~470m x 240m) with 14m-wide roads (2 lanes each direction)
-- Procedurally generated buildings with varied block layouts
-- Traffic signals at every intersection with cycling red/yellow/green states
-- Lane markings (solid edges, dashed dividers, crosswalks)
+### 3D renderer (`src/citysim/render`)
 
-### Simulation Features
+three.js with everything instanced (buildings, vehicles, pedestrians, signals, road
+markings — one draw call each), day/night lighting driven by the sim clock, orbit
+camera, raycast picking.
 
-- NPC vehicles drive at 25-35 mph with reactive behavior (stop at red lights, turn at intersections, lane changes)
-- Ego vehicle follows its planned path, obeys traffic signals, and stops for vehicles ahead
-- Real-time HUD: speed (MPH), distance traveled, elapsed time
-- "Destination Reached" indicator with trip stats on arrival
+## Planner Lab
 
-## How to Run
+Runs up to 4 planning algorithms simultaneously and compares paths and metrics
+(length, compute time, smoothness, safety margin):
+
+| Algorithm | Approach |
+|-----------|----------|
+| **A\*** | Grid search with Euclidean heuristic |
+| **RRT\*** | Sampling-based tree with rewiring |
+| **Lattice** | Pre-computed motion primitives |
+| **Learned** | Cost-field gradient descent mimicking a neural planner |
+
+## Run it
 
 ```bash
 cd av-planner-sim
 npm install
-npm run dev
+npm run dev       # dev server
+npm test          # engine test suite (graph invariants, determinism, IDM safety,
+                  # signal compliance, day-cycle equilibrium, closures, perf budget)
+npm run build     # production build
 ```
 
-Open `http://localhost:5173` in your browser.
+Open the printed localhost URL, switch to **City Command**, configure the city
+(size, demand, AV share, seed) and launch.
 
-### Usage
+### Suggested experiment
 
-1. The app loads with a pre-built city scenario (ego vehicle bottom-left, goal top-right)
-2. Click **PLAN** to run all enabled planners — paths draw on the map
-3. Click a planner name in the right panel to select it as primary
-4. Click **SIMULATE** to start the live simulation
-5. Watch the ego navigate through traffic to the destination
-6. Click **STOP** to end simulation, **RESET** to start over
+1. Launch a 20×20 city at NORMAL demand, run at 16–64× through a morning rush.
+2. LAB → save as baseline.
+3. RESTART RUN (same seed), close 2–3 segments around the core, watch the delay
+   index diverge from the gray baseline curves — then retime signals to compensate.
+4. EXPORT CSV for both runs.
 
-You can also manually place vehicles: click **EGO**, **GOAL**, or **OBSTACLE** in the toolbar, then click on a road. Right-click anywhere to quick-place an obstacle. Scroll to zoom, drag to pan.
+## Tech
 
-## Tech Stack
-
-- React 18 + TypeScript + Vite
-- HTML5 Canvas 2D (no game engine)
-- Zustand for state management
-- Lucide React for icons
-- Web Workers for parallel planner execution
+React 19 + TypeScript + Vite · three.js (WebGL) · Zustand (Planner Lab state) ·
+Web Worker simulation core · Vitest. No game engine.
 
 ## Architecture
 
 ```
 src/
-  canvas/          # Canvas renderers (city, vehicles, paths, signals)
-  city/            # City data model and procedural generation
-  components/      # React UI (Header, ControlBar, PlannerPanel)
-  planners/        # A*, RRT*, Lattice, Learned algorithms + runner
-  simulation/      # SimEngine, NPC controller, ego controller, traffic utils
-  state/           # Zustand store
-  styles/          # Theme tokens and global CSS
-  utils/           # Geometry, interpolation, performance helpers
-  workers/         # Web worker for planner execution
+  citysim/             # City Command mode
+    config.ts          # CityConfig + defaults
+    model/             # city generation: grid, buildings, zoning
+    graph/             # lane-level road graph + sidewalk/crosswalk graph
+    engine/            # worker-side sim: IDM vehicles, peds, signals, demand,
+                       # router, metrics, protocol, main-thread client
+    workers/           # sim worker entry
+    render/            # three.js scene (instanced everything)
+    ui/                # command center: tabs, sparklines, config screen, lab
+  planners/            # A*, RRT*, Lattice, Learned + worker runner
+  canvas/              # Planner Lab 2D canvas renderers
+  simulation/          # Planner Lab NPC/ego controllers
+  city/, scenarios/    # Planner Lab city + scenario
+  components/          # shared UI chrome
 ```

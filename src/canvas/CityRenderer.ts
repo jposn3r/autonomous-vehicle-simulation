@@ -1,4 +1,4 @@
-import { CityMap, RoadSegment, Intersection, Building } from '../city/types';
+import { CityMap } from '../city/types';
 import { theme } from '../styles/theme';
 
 const city = theme.colors.city;

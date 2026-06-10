@@ -1,6 +1,5 @@
-import { Lane, Vehicle, Point, RoadRect } from '../planners/types';
-import { CityLayout, CityMap, RoadSegment, Intersection, TrafficSignal, Building } from './types';
-import { uid } from '../utils/performance';
+import { Lane, Vehicle, RoadRect } from '../planners/types';
+import { CityLayout, CityMap, RoadSegment, Intersection, Building } from './types';
 
 export function generateCity(layout: CityLayout): CityMap {
   const { blockWidth, blockHeight, roadWidth, lanesPerDirection, laneWidth, rows, cols } = layout;
@@ -129,7 +128,6 @@ export function generateCity(layout: CityLayout): CityMap {
 
   // --- Generate lane markings ---
   const halfRoad = roadWidth / 2;
-  const totalLanes = lanesPerDirection * 2;
 
   // Horizontal road lanes
   for (let i = 0; i <= rows; i++) {

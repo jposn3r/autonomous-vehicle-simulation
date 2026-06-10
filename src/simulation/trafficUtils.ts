@@ -1,6 +1,5 @@
 import { CityMap, Intersection, RoadSegment } from '../city/types';
 import { Vehicle, Point } from '../planners/types';
-import { distance } from '../utils/geometry';
 
 export type SignalColor = 'red' | 'yellow' | 'green';
 
@@ -180,9 +179,6 @@ export function getExitRoads(
   const normH = ((entryHeading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 
   for (const road of cityMap.roads) {
-    let exitHeading: number;
-    let isExit = false;
-
     if (road.orientation === 'horizontal') {
       if (Math.abs(road.start.y - cy) < 1) {
         // Road passes through this intersection

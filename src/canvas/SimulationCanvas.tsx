@@ -3,58 +3,18 @@ import { useStore } from '../state/store';
 import { renderCityBase, renderCityLanes, renderTrafficSignals } from './CityRenderer';
 import { renderVehicle, renderGoal } from './VehicleRenderer';
 import { renderSafetyBuffer } from './ObstacleRenderer';
-import { PathAnimator } from './PathRenderer';
-import { InteractionHandler, InteractionMode } from './InteractionHandler';
-import { SimEngine } from '../simulation/SimEngine';
+import { interactionHandler, pathAnimator, simEngine } from './simCanvasRegistry';
 import { theme } from '../styles/theme';
-
-const interactionHandler = new InteractionHandler();
-const pathAnimator = new PathAnimator();
-const simEngine = new SimEngine();
-
-export function setInteractionMode(mode: InteractionMode) {
-  interactionHandler.setMode(mode);
-}
-
-export function getInteractionMode() {
-  return interactionHandler.getMode();
-}
-
-export function getPathAnimator() {
-  return pathAnimator;
-}
-
-export function getSimEngine() {
-  return simEngine;
-}
 
 export default function SimulationCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animFrameRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
 
-  // Use getState() inside the render loop to avoid stale closures on every frame
-  const storeRef = useRef(useStore.getState());
-
-  // Subscribe to store changes for re-render triggers
-  const {
-    vehicles, ego, goal, plannerResults,
-    isAnimating, selectedId,
-    offsetX, offsetY, zoom,
-    cityMap, simMode,
-  } = useStore();
-
-  const setAnimating = useStore(s => s.setAnimating);
-  const setSimMode = useStore(s => s.setSimMode);
-  const updateVehicle = useStore(s => s.updateVehicle);
-  const setOffset = useStore(s => s.setOffset);
-  const setZoom = useStore(s => s.setZoom);
-  const setEgo = useStore(s => s.setEgo);
-  const setGoal = useStore(s => s.setGoal);
-  const addObstacle = useStore(s => s.addObstacle);
-  const setSelected = useStore(s => s.setSelected);
-
-  const render = useCallback((time: number) => {
+  // The RAF loop reads fresh state via useStore.getState() each frame, so the
+  // component itself never needs to re-render on store changes.
+  useEffect(() => {
+    const render = (time: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -210,13 +170,11 @@ export default function SimulationCanvas() {
     }
 
     animFrameRef.current = requestAnimationFrame(render);
-  }, [vehicles, ego, goal, plannerResults, isAnimating, selectedId, offsetX, offsetY, zoom, cityMap, simMode]);
+    };
 
-  useEffect(() => {
-    lastTimeRef.current = 0;
     animFrameRef.current = requestAnimationFrame(render);
     return () => cancelAnimationFrame(animFrameRef.current);
-  }, [render]);
+  }, []);
 
   // Event handlers
   const handleMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {

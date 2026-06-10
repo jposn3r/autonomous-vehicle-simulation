@@ -1,8 +1,8 @@
 import { Vehicle } from '../planners/types';
 import { CityMap } from '../city/types';
-import { normalizeAngle, lerp } from '../utils/geometry';
+import { normalizeAngle } from '../utils/geometry';
 import {
-  findCurrentRoad, findIntersectionAhead, findVehicleAhead,
+  findIntersectionAhead, findVehicleAhead,
   isLaneClear, isInIntersection, getExitRoads,
   getSignalState,
 } from './trafficUtils';
@@ -56,7 +56,7 @@ export function updateNPC(
     case 'stopping':
       return updateStopping(vehicle, npcState, deltaS, cityMap, allVehicles, simTimeMs);
     case 'turning':
-      return updateTurning(vehicle, npcState, deltaS, cityMap, allVehicles);
+      return updateTurning(vehicle, npcState, deltaS);
     case 'lane_changing':
       return updateLaneChanging(vehicle, npcState, deltaS);
     default:
@@ -221,9 +221,7 @@ function updateStopping(
 function updateTurning(
   vehicle: Vehicle,
   state: NPCState,
-  deltaS: number,
-  cityMap: CityMap,
-  allVehicles: Vehicle[]
+  deltaS: number
 ): { vehicle: Partial<Vehicle>; npcState: Partial<NPCState> } {
   const sUpdate: Partial<NPCState> = {};
   const vUpdate: Partial<Vehicle> = {};
