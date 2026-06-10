@@ -1,7 +1,7 @@
 import { PlannerConfig, PlannerResult, Point } from './types';
 import { theme } from '../styles/theme';
 import { toPathPoints, pathLength, computeSmoothness, resamplePath } from '../utils/interpolation';
-import { isPointBlocked, segmentCollidesWithObstacles, minDistanceToObstacles, distance, normalizeAngle } from '../utils/geometry';
+import { isPointBlocked, minDistanceToObstacles, distance, normalizeAngle } from '../utils/geometry';
 
 interface LatticeNode {
   x: number;
@@ -24,11 +24,12 @@ function generatePrimitives(): MotionPrimitive[] {
   const primitives: MotionPrimitive[] = [];
 
   // Straight motions at various lengths (longer for city scale)
-  const lengths = [3, 5, 8];
+  const lengths = [3, 5, 8, 16];
   for (const len of lengths) {
+    const steps = Math.max(8, len); // keep collision samples ~1m apart
     const pts: Point[] = [];
-    for (let i = 0; i <= 8; i++) {
-      pts.push({ x: (len * i) / 8, y: 0 });
+    for (let i = 0; i <= steps; i++) {
+      pts.push({ x: (len * i) / steps, y: 0 });
     }
     primitives.push({
       points: pts,
@@ -155,11 +156,14 @@ export function runLatticePlanner(config: PlannerConfig): PlannerResult {
 
   const openSet: number[] = [0];
   const closedSet = new Set<string>();
+  const bestCostByKey = new Map<string, number>();
   const goalDist = 3.0;
   const maxNodes = 25000;
+  // Inflate the heuristic: Euclidean distance badly underestimates road
+  // distance in a Manhattan grid, leaving a huge equal-cost band to explore
+  const heuristicWeight = 1.5;
 
   let bestGoalNode = -1;
-  let bestGoalCost = Infinity;
 
   while (openSet.length > 0 && nodes.length < maxNodes) {
     let bestIdx = 0;
@@ -167,7 +171,7 @@ export function runLatticePlanner(config: PlannerConfig): PlannerResult {
     for (let i = 0; i < openSet.length; i++) {
       const node = nodes[openSet[i]];
       const h = distance(node, goal);
-      const f = node.cost + h;
+      const f = node.cost + h * heuristicWeight;
       if (f < bestF) {
         bestF = f;
         bestIdx = i;
@@ -182,11 +186,8 @@ export function runLatticePlanner(config: PlannerConfig): PlannerResult {
     closedSet.add(key);
 
     if (distance(current, goal) < goalDist) {
-      if (current.cost < bestGoalCost) {
-        bestGoalCost = current.cost;
-        bestGoalNode = currentIdx;
-      }
-      continue;
+      bestGoalNode = currentIdx;
+      break;
     }
 
     for (const prim of primitives) {
@@ -211,6 +212,9 @@ export function runLatticePlanner(config: PlannerConfig): PlannerResult {
       if (closedSet.has(newKey)) continue;
 
       const newCost = current.cost + prim.cost;
+      const existingCost = bestCostByKey.get(newKey);
+      if (existingCost !== undefined && existingCost <= newCost) continue;
+      bestCostByKey.set(newKey, newCost);
 
       nodes.push({
         x: endPoint.x,

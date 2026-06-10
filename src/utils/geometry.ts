@@ -121,6 +121,23 @@ export function isOnRoad(p: Point, roads: RoadRect[]): boolean {
   return false;
 }
 
+/** Check if any sampled point along a segment is blocked (obstacles or off-road) */
+export function segmentBlocked(
+  a: Point,
+  b: Point,
+  obstacles: Vehicle[],
+  buffer: number,
+  roads?: RoadRect[],
+  sampleSpacing: number = 1.0
+): boolean {
+  const steps = Math.max(2, Math.ceil(distance(a, b) / sampleSpacing));
+  for (let i = 0; i <= steps; i++) {
+    const p = lerpPoint(a, b, i / steps);
+    if (isPointBlocked(p, obstacles, buffer, roads)) return true;
+  }
+  return false;
+}
+
 /** Combined check: point is blocked if it collides with obstacles OR is off-road */
 export function isPointBlocked(
   p: Point,

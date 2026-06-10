@@ -1,5 +1,33 @@
 # AV Planner Sim — Next Steps
 
+## Completed (City Command — June 2026)
+
+- [x] City Command mode: full-city traffic simulation (see docs/CITY_SIM_PLAN.md)
+- [x] Lane-level directed road graph + sidewalk/crosswalk graph
+- [x] Worker-based deterministic sim: IDM car-following, lane changes, 4-phase signals,
+      RTOR, anti-spillback, pedestrians with crosswalk gating, vehicle yielding
+- [x] Zone-based O-D demand over a compressed 24h clock (rush hours, overnight drain)
+- [x] three.js 3D renderer: instanced buildings/vehicles/peds/signals, day/night cycle
+- [x] Command center: KPI sparklines, speed/density/ped heatmaps, drill-down inspect,
+      follow camera, time controls
+- [x] Experiments: road closures with auto-divert, signal retiming, AV fleet share,
+      baseline A/B comparison with delta table, CSV export
+- [x] Pre-run config screen (size 8–28, demand presets, AV share, seed, start time)
+- [x] 22-test engine suite: graph invariants, determinism, collision/red-light safety,
+      day-cycle equilibrium, closure diversion, perf budget (~2ms/tick @ 4k vehicles)
+
+## City Command — future ideas
+
+- [ ] Per-intersection signal plan editing (UI exists for global only)
+- [ ] Saved runs library (more than one baseline) + run persistence
+- [ ] Transit layer: buses on fixed routes with stops
+- [ ] Incidents: random lane blockages with response-time experiments
+- [ ] SharedArrayBuffer state sharing (headers already shipped; snapshot transfer
+      is currently fast enough)
+- [ ] Ego-vehicle drive mode inside the living city using the Planner Lab planners
+
+## Original Planner Lab roadmap
+
 ## Completed
 
 ### Phase 1: Canvas + Grid + Interaction
@@ -44,9 +72,17 @@
 ## Remaining Work
 
 ### Path Quality Improvements
+- [x] Fix `resamplePath` extrapolation bug — inputs coarser than the resample
+      spacing produced garbage points (NaN / off-map), inflating RRT*/Lattice
+      path metrics
+- [x] RRT* at city scale: 8m steps, area-weighted sampling on road rects,
+      road-aware segment checks, post-shortcut pass
+- [x] Lattice at city scale: weighted A* (1.5× heuristic), open-set dedupe,
+      stop at first goal pop, 16m straight primitive
+- [x] Learned planner at city scale: goal-propagated Dijkstra value field over
+      a road-constrained grid + greedy policy rollout (local gradient descent
+      got stuck behind buildings)
 - [ ] Fix path cutting through buildings — ensure post-smoothing doesn't push points off-road
-- [ ] Tune Lattice planner for city scale (currently fails on large cities)
-- [ ] Tune Learned planner for city scale (gradient descent gets stuck in dense environments)
 - [ ] A* performance: use binary heap priority queue instead of array scan (currently O(n) per pop)
 
 ### Simulation Realism
@@ -85,7 +121,6 @@
 
 ## Known Issues
 - Paths can cut through building corners after smoothing — need road-constrained smoothing
-- Lattice and Learned planners fail on city-scale navigation (too many obstacles/distance)
 - Web workers fall back to main thread silently
 - Canvas cursor doesn't always update immediately when switching interaction modes
 - NPC driving behavior is basic — no proper lane tracking, turns are heading-interpolated

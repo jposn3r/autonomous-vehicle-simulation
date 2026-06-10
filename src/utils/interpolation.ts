@@ -92,20 +92,20 @@ export function resamplePath(points: Point[], spacing: number = 0.5): Point[] {
   let prevPoint = points[0];
 
   for (let i = 1; i < points.length; i++) {
-    const d = distance(prevPoint, points[i]);
-    accumulated += d;
-    while (accumulated >= spacing) {
-      const overshoot = accumulated - spacing;
-      const t = 1 - overshoot / d;
+    let d = distance(prevPoint, points[i]);
+    // Emit as many evenly spaced points as fit along this segment
+    while (d > 1e-9 && accumulated + d >= spacing) {
+      const t = (spacing - accumulated) / d;
       const newPoint = {
         x: prevPoint.x + (points[i].x - prevPoint.x) * t,
         y: prevPoint.y + (points[i].y - prevPoint.y) * t,
       };
       result.push(newPoint);
       prevPoint = newPoint;
-      accumulated = overshoot;
-      break;
+      d = distance(prevPoint, points[i]);
+      accumulated = 0;
     }
+    accumulated += d;
     prevPoint = points[i];
   }
 
